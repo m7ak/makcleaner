@@ -101,6 +101,7 @@ class CheckTree(tk.Frame):
         self.tree.tag_configure("threat", foreground=T.DANGER)
         self.tree.tag_configure("suspicious", foreground=T.WARN)
         self.tree.tag_configure("off", foreground=T.MUTED)
+        self.tree.tag_configure("resolved", foreground=T.SUCCESS)
         self.payload: dict[str, Any] = {}
         self.sort_keys: dict[str, dict[str, Any]] = {}
         self._checked: set[str] = set()

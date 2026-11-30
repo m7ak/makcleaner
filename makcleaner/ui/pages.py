@@ -230,7 +230,7 @@ class DashboardPage(Page):
                     q += 1
                 except OSError:
                     pass
-            if any(d.engine == "Defender" for d in det):
+            if any(d.engine == "Defender" and d.severity == "threat" for d in det):
                 antivirus.defender_remove_all()
             post(self.progress.set, "Optimizez RAM…", 90)
             m = memory.optimize_ram()
@@ -490,6 +490,8 @@ class AntivirusPage(Page):
         FlatButton(actions, "Carantină pentru selectate", self.quarantine_sel, "success").pack(side="left")
         FlatButton(actions, "Șterge definitiv", self.delete_sel, "danger").pack(side="left", padx=8)
         FlatButton(actions, "Ignoră", self.ignore_sel, "ghost").pack(side="left")
+        if IS_WINDOWS:
+            FlatButton(actions, "Elimină cu Defender", self.defender_remove, "ghost").pack(side="right")
         self._cancel = None
 
     def on_show(self):
@@ -510,10 +512,11 @@ class AntivirusPage(Page):
 
     def load_detections(self, det: list[antivirus.Detection]):
         self.tree.clear()
-        for d in sorted(det, key=lambda d: d.severity != "threat"):
-            sev = "AMENINȚARE" if d.severity == "threat" else "Suspect"
+        order = {"threat": 0, "suspicious": 1, "resolved": 2}
+        labels = {"threat": "AMENINȚARE", "suspicious": "Suspect", "resolved": "Eliminat ✓"}
+        for d in sorted(det, key=lambda d: order.get(d.severity, 3)):
             can_act = d.engine == "MakCleaner"
-            self.tree.add([sev, d.name, d.path, d.engine], payload=d,
+            self.tree.add([labels.get(d.severity, d.severity), d.name, d.path, d.engine], payload=d,
                           checked=d.severity == "threat" and can_act, tags=(d.severity,))
 
     def _show_detail(self, _e=None):
@@ -560,12 +563,15 @@ class AntivirusPage(Page):
             self._set_busy(False)
             self.load_detections(det)
             threats = sum(d.severity == "threat" for d in det)
-            self.app.log.write(f"Scanare antivirus {kind}: {threats} amenințări, {len(det) - threats} suspecte")
-            if not det:
-                self.progress.done("✓ Nicio amenințare găsită. PC-ul e curat.")
+            susp = sum(d.severity == "suspicious" for d in det)
+            resolved = sum(d.severity == "resolved" for d in det)
+            self.app.log.write(f"Scanare antivirus {kind}: {threats} amenințări, {susp} suspecte, {resolved} deja eliminate")
+            if not threats and not susp:
+                extra = f" ({resolved} amenințări vechi, deja eliminate de Defender)" if resolved else ""
+                self.progress.done(f"✓ Nicio amenințare activă. PC-ul e curat.{extra}")
             else:
-                self.progress.done(f"Găsit: {threats} amenințări, {len(det) - threats} fișiere suspecte. "
-                                   "Amenințările Defender sunt tratate automat de Defender.")
+                self.progress.done(f"Găsit: {threats} amenințări active, {susp} fișiere suspecte"
+                                   + (f", {resolved} deja eliminate de Defender." if resolved else "."))
 
         def fail(e):
             self._set_busy(False)
@@ -581,7 +587,7 @@ class AntivirusPage(Page):
                           lambda e: self.progress.done(f"Eroare: {e}"))
 
     def _targets(self):
-        items = self.tree.checked() or self.tree.selected_payloads()
+        items = [d for d in (self.tree.checked() or self.tree.selected_payloads()) if d.severity != "resolved"]
         mine = [d for d in items if d.engine == "MakCleaner"]
         if len(mine) < len(items):
             messagebox.showinfo("Defender", "Amenințările găsite de Microsoft Defender sunt eliminate automat de "
@@ -618,6 +624,17 @@ class AntivirusPage(Page):
                 messagebox.showerror("Eroare", f"{d.path}\n{e}", parent=self)
         self.tree.remove_payloads(done)
         self.app.log.write(f"Antivirus: {len(done)} fișiere șterse definitiv")
+
+    def defender_remove(self):
+        self.progress.busy("Microsoft Defender elimină amenințările active…")
+
+        def done(r):
+            self.progress.done("✓ Defender a eliminat amenințările active." if r[0] else f"Defender: {r[1] or 'eroare'}")
+            self.load_detections([d for d in self.tree.payload.values() if d.engine != "Defender"]
+                                 + antivirus.defender_threats())
+
+        self.app.run_task(lambda p, c: antivirus.defender_remove_all(), done,
+                          lambda e: self.progress.done(f"Eroare: {e}"))
 
     def ignore_sel(self):
         self.tree.remove_payloads(self.tree.checked() or self.tree.selected_payloads())

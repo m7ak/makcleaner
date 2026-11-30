@@ -40,7 +40,7 @@ MAX_HASH_SIZE = 200 * 1024 * 1024  # don't hash files bigger than 200 MB in the 
 class Detection:
     path: str
     name: str        # threat / rule name
-    severity: str    # "threat" | "suspicious"
+    severity: str    # "threat" | "suspicious" | "resolved" (already removed by Defender)
     engine: str      # "MakCleaner" | "Defender"
     detail: str = ""
 
@@ -280,15 +280,32 @@ def defender_threats() -> list[Detection]:
         return []
     if isinstance(data, dict):
         data = [data]
-    out = []
+    # Defender keeps one record per detection event, so the same threat shows up many times.
+    # Merge them by (name, files) and keep "active" if any record is still unresolved.
+    merged: dict[tuple[str, str], dict] = {}
     for d in data:
         res = d.get("Resources") or []
         if isinstance(res, str):
             res = [res]
-        path = ", ".join(r.split("_", 1)[-1] for r in res) or "?"
-        status = "eliminat" if d.get("ActionSuccess") else "activ"
-        out.append(Detection(path, d.get("Name") or f"ThreatID {d.get('ThreatID')}", "threat", "Defender",
-                             f"Stare: {status}"))
+        files = []
+        for r in res:
+            f = r.split("_", 1)[-1].split("|", 1)[0].strip()
+            if f and f not in files:
+                files.append(f)
+        path = ", ".join(files) or "?"
+        name = d.get("Name") or f"ThreatID {d.get('ThreatID')}"
+        m = merged.setdefault((name, path.lower()), {"name": name, "path": path, "active": False, "count": 0})
+        m["count"] += 1
+        m["active"] |= not d.get("ActionSuccess")
+    out = []
+    for m in merged.values():
+        times = f" · detectat de {m['count']} ori" if m["count"] > 1 else ""
+        if m["active"]:
+            out.append(Detection(m["path"], m["name"], "threat", "Defender",
+                                 f"Stare: ACTIV – încă prezent, folosește „Elimină cu Defender”{times}"))
+        else:
+            out.append(Detection(m["path"], m["name"], "resolved", "Defender",
+                                 f"Stare: eliminat de Microsoft Defender – nu mai trebuie făcut nimic{times}"))
     return out
 
 

@@ -142,3 +142,18 @@ def test_settings_and_log(tmp_path):
 def test_skip_only_applies_below_chosen_root():
     assert files._skip("C:\\Users\\a\\AppData\\Local\\x.bin", "C:\\Users\\a")
     assert not files._skip("C:\\Users\\a\\AppData\\Local\\Temp\\x.bin", "C:\\Users\\a\\AppData\\Local\\Temp")
+
+
+def test_defender_history_is_merged(monkeypatch):
+    rows = [{"ThreatID": 1, "Name": "Trojan:Win32/Bitrep.B", "ActionSuccess": True,
+             "Resources": ["file:_F:\\autorun.inf|open", "file:_F:\\autorun.inf", "file:_F:\\Game.EXE"]}] * 9
+    rows += [{"ThreatID": 1, "Name": "Trojan:Win32/Bitrep.B", "ActionSuccess": True,
+              "Resources": "file:_C:\\Desktop\\Game.exe"},
+             {"ThreatID": 2, "Name": "Trojan:X", "ActionSuccess": False, "Resources": ["file:_C:\\bad.exe"]}]
+    monkeypatch.setattr(antivirus, "IS_WINDOWS", True)
+    monkeypatch.setattr(antivirus, "_ps_json", lambda *a, **k: rows)
+    det = antivirus.defender_threats()
+    assert len(det) == 3
+    usb = next(d for d in det if d.path.startswith("F:"))
+    assert usb.path == "F:\\autorun.inf, F:\\Game.EXE" and usb.severity == "resolved" and "9 ori" in usb.detail
+    assert next(d for d in det if d.name == "Trojan:X").severity == "threat"
