@@ -1,0 +1,7 @@
+# MakCleaner local signature list
+# Format: <sha256> <ThreatName>
+# One per line. Lines starting with # are ignored.
+# You can add your own in %LOCALAPPDATA%\MakCleaner\signatures.txt (same format).
+# Microsoft Defender remains the main engine; this list is an extra layer.
+275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f EICAR-Test-File
+ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa Ransom.WannaCry

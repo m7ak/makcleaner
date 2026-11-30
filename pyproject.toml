@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "makcleaner"
+version = "1.0.0"
+description = "Open-source PC cleaner, RAM optimizer and antivirus front-end for Windows"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+makcleaner = "makcleaner.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["makcleaner*"]
+
+[tool.setuptools.package-data]
+makcleaner = ["data/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
