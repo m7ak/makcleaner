@@ -30,10 +30,52 @@ class Page(tk.Frame):
         head.pack(fill="x", padx=28, pady=(24, 4))
         label(head, self.title, T.F_TITLE, T.TEXT, T.BG).pack(fill="x")
         label(head, self.subtitle, T.F_BODY, T.MUTED, T.BG).pack(fill="x", pady=(2, 0))
-        self.content = tk.Frame(self, bg=T.BG)
-        self.content.pack(fill="both", expand=True, padx=28, pady=(12, 20))
+        # Scrollable body: when everything fits, it fills the window (lists still stretch);
+        # when it doesn't (small screens, a results card was added), a scrollbar appears.
+        body = tk.Frame(self, bg=T.BG)
+        body.pack(fill="both", expand=True, pady=(12, 0))
+        self.canvas = tk.Canvas(body, bg=T.BG, highlightthickness=0, bd=0)
+        self.vbar = ttk.Scrollbar(body, orient="vertical", command=self.canvas.yview, style="Vertical.TScrollbar")
+        self.canvas.configure(yscrollcommand=self.vbar.set)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.content = tk.Frame(self.canvas, bg=T.BG)
+        self._win = self.canvas.create_window(28, 0, window=self.content, anchor="nw")
+        self.content.bind("<Configure>", lambda e: self._layout())
+        self.canvas.bind("<Configure>", lambda e: self._layout())
+        self.canvas.bind("<Enter>", lambda e: self.canvas.bind_all("<MouseWheel>", self._wheel))
+        self.canvas.bind("<Leave>", lambda e: self.canvas.unbind_all("<MouseWheel>"))
         self.busy = False
         self.results: BeforeAfter | None = None
+
+    def _layout(self) -> None:
+        cw, ch = self.canvas.winfo_width(), self.canvas.winfo_height()
+        if cw <= 1:
+            return
+        need = self.content.winfo_reqheight() + 20
+        self.canvas.itemconfigure(self._win, width=max(cw - 56, 100), height=max(ch - 20, need - 20))
+        self.canvas.configure(scrollregion=(0, 0, cw, max(ch, need)))
+        if need > ch:
+            if not self.vbar.winfo_ismapped():
+                self.vbar.pack(side="right", fill="y")
+        elif self.vbar.winfo_ismapped():
+            self.vbar.pack_forget()
+            self.canvas.yview_moveto(0)
+
+    def _wheel(self, event) -> None:
+        try:
+            cls = event.widget.winfo_class()
+        except (AttributeError, tk.TclError):
+            cls = ""
+        if cls in ("Treeview", "Text"):
+            return  # lists scroll themselves
+        if self.content.winfo_reqheight() + 20 > self.canvas.winfo_height():
+            self.canvas.yview_scroll(int(-event.delta / 120), "units")
+
+    def scroll_to(self, widget) -> None:
+        """Scroll so that widget is visible at the top."""
+        self.update_idletasks()
+        total = max(self.content.winfo_height(), 1)
+        self.canvas.yview_moveto(max(0.0, (widget.winfo_y() - 10) / total))
 
     def on_show(self) -> None:
         pass
@@ -56,6 +98,7 @@ class Page(tk.Frame):
             self.results.pack(fill="x", pady=(0, 10), before=before)
         else:
             self.results.pack(fill="x", pady=(0, 10))
+        self.after(50, lambda: self.scroll_to(self.results))
 
     def hide_report(self) -> None:
         if self.results is not None:
@@ -73,6 +116,7 @@ class DashboardPage(Page):
         self.cpu = memory.CpuMeter()
         gauges = Card(self.content)
         gauges.pack(fill="x")
+        self.gauges = gauges
         row = tk.Frame(gauges.body, bg=T.CARD)
         row.pack()
         self.ring_cpu = Ring(row, "CPU")
@@ -291,7 +335,7 @@ class DashboardPage(Page):
                 w.destroy()
             self.app.log.write(f"Fix everything: FREED {r['freed']} bytes, {q} quarantined, RAM +{m['freed']}")
             self.progress.done(f"Done! Freed {format_bytes(r['freed'])} of disk space and {format_bytes(m['freed'])} of RAM.")
-            self.show_report(report)
+            self.show_report(report, before=self.gauges)
             self._refresh_totals()
             self._result = None
 
