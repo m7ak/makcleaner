@@ -137,3 +137,8 @@ def test_settings_and_log(tmp_path):
     log.write("Junk FREED 1000 bytes")
     log.write("Junk FREED 24 bytes")
     assert log.total_freed() == 1024
+
+
+def test_skip_only_applies_below_chosen_root():
+    assert files._skip("C:\\Users\\a\\AppData\\Local\\x.bin", "C:\\Users\\a")
+    assert not files._skip("C:\\Users\\a\\AppData\\Local\\Temp\\x.bin", "C:\\Users\\a\\AppData\\Local\\Temp")

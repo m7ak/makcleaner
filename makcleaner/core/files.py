@@ -30,8 +30,13 @@ class FileInfo:
         return int((time.time() - self.mtime) // 86400)
 
 
-def _skip(path: str) -> bool:
-    lp = path.lower() + ("\\" if "\\" in path else "/")
+def _skip(path: str, root: Path | str = "") -> bool:
+    """Skip system folders *below* the chosen root (choosing a folder inside AppData still works)."""
+    r = os.path.normpath(str(root)).lower() if root else ""
+    lp = os.path.normpath(path).lower()
+    if r and lp.startswith(r):
+        lp = lp[len(r):]
+    lp = lp + ("\\" if "\\" in path else "/")
     return any(s in lp for s in SKIP_PARTS)
 
 
@@ -45,7 +50,7 @@ def find_large_files(roots: list[Path], min_size: int = 500 * 1024 * 1024, limit
             n += 1
             if progress and n % 500 == 0:
                 progress(e.path, n)
-            if _skip(e.path):
+            if _skip(e.path, root):
                 continue
             try:
                 st = e.stat(follow_symlinks=False)
@@ -98,7 +103,7 @@ def find_duplicates(roots: list[Path], min_size: int = 1024 * 1024,
             n += 1
             if progress and n % 500 == 0:
                 progress(e.path, n)
-            if _skip(e.path):
+            if _skip(e.path, root):
                 continue
             try:
                 st = e.stat(follow_symlinks=False)
@@ -144,7 +149,7 @@ def find_empty_folders(roots: list[Path], cancel: Callable[[], bool] | None = No
         for dirpath, _dirnames, _filenames in os.walk(root, topdown=False):
             if cancel and cancel():
                 return out
-            if _skip(dirpath) or Path(dirpath) == Path(root):
+            if _skip(dirpath, root) or Path(dirpath) == Path(root):
                 continue
             try:
                 if not os.listdir(dirpath):
