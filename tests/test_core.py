@@ -155,5 +155,22 @@ def test_defender_history_is_merged(monkeypatch):
     det = antivirus.defender_threats()
     assert len(det) == 3
     usb = next(d for d in det if d.path.startswith("F:"))
-    assert usb.path == "F:\\autorun.inf, F:\\Game.EXE" and usb.severity == "resolved" and "9 ori" in usb.detail
+    assert usb.path == "F:\\autorun.inf, F:\\Game.EXE" and usb.severity == "resolved" and "9 times" in usb.detail
     assert next(d for d in det if d.name == "Trojan:X").severity == "threat"
+
+
+def test_report_metrics_and_store(tmp_path):
+    from makcleaner.core.report import Metric, Report, ReportStore
+    junk_m = Metric("Junk files", 2 * 1024 ** 3, 100 * 1024 ** 2)
+    assert junk_m.improved and junk_m.before_text == "2.0 GB" and junk_m.change_text.startswith("−1.9 GB")
+    free = Metric("Free space", 10, 20, unit="count", lower_is_better=False)
+    assert free.improved and free.change_text == "+10 (100%)"
+    assert Metric("x", 5, 5, unit="count").change_text == "no change"
+    store = ReportStore(tmp_path / "r.json")
+    store.add(Report("Junk cleanup", [junk_m]))
+    store.add(Report("Threats quarantined", [Metric("Active threats", 3, 0, unit="count")]))
+    items = store.all()
+    assert [r.action for r in items] == ["Threats quarantined", "Junk cleanup"]
+    assert items[1].headline == "Junk files: 2.0 GB → 100.0 MB"
+    t = store.totals()
+    assert t["threats"] == 3 and t["freed"] == 2 * 1024 ** 3 - 100 * 1024 ** 2 and t["runs"] == 2

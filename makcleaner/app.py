@@ -10,21 +10,23 @@ from tkinter import messagebox
 from . import __version__
 from .core import system
 from .core.quarantine import Quarantine
+from .core.report import ReportStore
 from .core.utils import IS_WINDOWS, is_admin
 from .ui import theme as T
-from .ui.pages import (AntivirusPage, DashboardPage, FilesPage, JunkPage, QuarantinePage, RamPage,
-                       SettingsPage, StartupPage)
+from .ui.pages import (AntivirusPage, DashboardPage, FilesPage, HistoryPage, JunkPage, QuarantinePage,
+                       RamPage, SettingsPage, StartupPage)
 from .ui.widgets import label
 
 NAV = [
-    ("dashboard", "⌂", "Panou principal", DashboardPage),
-    ("junk", "🧹", "Curățare", JunkPage),
-    ("ram", "⚡", "Optimizare RAM", RamPage),
+    ("dashboard", "⌂", "Dashboard", DashboardPage),
+    ("junk", "🧹", "Junk Cleaner", JunkPage),
+    ("ram", "⚡", "RAM Booster", RamPage),
     ("antivirus", "🛡", "Antivirus", AntivirusPage),
-    ("files", "🗂", "Analiză disc", FilesPage),
-    ("startup", "🚀", "Pornire", StartupPage),
-    ("quarantine", "🔒", "Carantină", QuarantinePage),
-    ("settings", "⚙", "Setări & jurnal", SettingsPage),
+    ("files", "🗂", "Disk Analyzer", FilesPage),
+    ("startup", "🚀", "Startup", StartupPage),
+    ("quarantine", "🔒", "Quarantine", QuarantinePage),
+    ("history", "📈", "Results History", HistoryPage),
+    ("settings", "⚙", "Settings & Log", SettingsPage),
 ]
 
 
@@ -46,6 +48,7 @@ class App:
         self.settings = system.Settings()
         self.log = system.ActivityLog()
         self.quarantine = Quarantine()
+        self.reports = ReportStore()
         self._q: queue.Queue = queue.Queue()
         self.root.report_callback_exception = self._tk_error
 
@@ -146,12 +149,12 @@ class App:
     def maybe_restore_point(self, post, progress) -> None:
         """Called from worker threads before a clean-up."""
         if self.settings["restore_point_before_clean"] and is_admin():
-            post(progress.set, "Creez punct de restaurare Windows…", 5)
+            post(progress.set, "Creating a Windows restore point…", 5)
             ok, msg = system.create_restore_point()
-            self.log.write(f"Punct de restaurare: {msg}")
+            self.log.write(f"Restore point: {msg}")
 
     def _show_error(self, e) -> None:
-        self.log.write(f"EROARE: {e!r}")
+        self.log.write(f"ERROR: {e!r}")
         messagebox.showerror("MakCleaner", str(e), parent=self.root)
 
     def _tk_error(self, exc, val, tb) -> None:

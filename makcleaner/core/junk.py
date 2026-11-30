@@ -72,50 +72,50 @@ def build_categories() -> list[JunkCategory]:
     win = env_path("SystemRoot") or Path("C:/Windows")
     local = env_path("LOCALAPPDATA")
     cats: list[JunkCategory] = [
-        JunkCategory("user_temp", "Fișiere temporare (utilizator)", "%TEMP% – resturi lăsate de programe și instalări.",
-                     "Sistem", paths=_p("TEMP"), min_age_seconds=ONE_HOUR),
-        JunkCategory("win_temp", "Fișiere temporare Windows", "C:\\Windows\\Temp",
-                     "Sistem", paths=[win / "Temp"], needs_admin=True, min_age_seconds=ONE_HOUR),
-        JunkCategory("thumbs", "Cache miniaturi (thumbnails)", "Se regenerează automat în Explorer.",
-                     "Sistem", file_globs=[str(local / "Microsoft/Windows/Explorer/thumbcache_*.db")] if local else []),
-        JunkCategory("crash_dumps", "Crash dumps", "Fișiere .dmp de la programe care s-au blocat.",
-                     "Sistem", paths=(_p("LOCALAPPDATA", "CrashDumps") + [win / "Minidump"]),
+        JunkCategory("user_temp", "Temporary files (user)", "%TEMP% – leftovers from programs and installers.",
+                     "System", paths=_p("TEMP"), min_age_seconds=ONE_HOUR),
+        JunkCategory("win_temp", "Windows temporary files", "C:\\Windows\\Temp",
+                     "System", paths=[win / "Temp"], needs_admin=True, min_age_seconds=ONE_HOUR),
+        JunkCategory("thumbs", "Thumbnail cache", "Rebuilt automatically by Explorer.",
+                     "System", file_globs=[str(local / "Microsoft/Windows/Explorer/thumbcache_*.db")] if local else []),
+        JunkCategory("crash_dumps", "Crash dumps", ".dmp files left by programs that crashed.",
+                     "System", paths=(_p("LOCALAPPDATA", "CrashDumps") + [win / "Minidump"]),
                      file_globs=[str(win / "MEMORY.DMP")]),
-        JunkCategory("wer", "Rapoarte de erori Windows", "Windows Error Reporting (WER).",
-                     "Sistem", paths=_p("LOCALAPPDATA", "Microsoft", "Windows", "WER") +
+        JunkCategory("wer", "Windows error reports", "Windows Error Reporting (WER).",
+                     "System", paths=_p("LOCALAPPDATA", "Microsoft", "Windows", "WER") +
                      _p("ProgramData", "Microsoft", "Windows", "WER", "ReportArchive") +
                      _p("ProgramData", "Microsoft", "Windows", "WER", "ReportQueue")),
-        JunkCategory("win_logs", "Log-uri Windows", "Fișiere .log vechi din Windows\\Logs și CBS.",
-                     "Sistem", paths=[win / "Logs" / "CBS"], file_globs=[str(win / "Logs/**/*.log")],
+        JunkCategory("win_logs", "Windows log files", "Old .log files in Windows\\Logs and CBS.",
+                     "System", paths=[win / "Logs" / "CBS"], file_globs=[str(win / "Logs/**/*.log")],
                      needs_admin=True, min_age_seconds=24 * ONE_HOUR),
-        JunkCategory("update_cache", "Cache Windows Update", "Pachete de update deja instalate (SoftwareDistribution\\Download).",
-                     "Sistem", paths=[win / "SoftwareDistribution" / "Download"], needs_admin=True),
-        JunkCategory("delivery_opt", "Delivery Optimization", "Cache de update-uri partajate.",
-                     "Sistem", paths=[win / "ServiceProfiles/NetworkService/AppData/Local/Microsoft/Windows/DeliveryOptimization/Cache"],
+        JunkCategory("update_cache", "Windows Update cache", "Update packages that are already installed (SoftwareDistribution\\Download).",
+                     "System", paths=[win / "SoftwareDistribution" / "Download"], needs_admin=True),
+        JunkCategory("delivery_opt", "Delivery Optimization", "Cache of shared update downloads.",
+                     "System", paths=[win / "ServiceProfiles/NetworkService/AppData/Local/Microsoft/Windows/DeliveryOptimization/Cache"],
                      needs_admin=True),
-        JunkCategory("prefetch", "Prefetch", "Windows îl reface singur; primele porniri pot fi puțin mai lente.",
-                     "Sistem", paths=[win / "Prefetch"], needs_admin=True, default_on=False),
-        JunkCategory("dx_cache", "Cache shadere DirectX / GPU", "Cache de shadere; jocurile îl regenerează.",
-                     "Sistem", paths=_p("LOCALAPPDATA", "D3DSCache") + _p("LOCALAPPDATA", "NVIDIA", "DXCache") +
+        JunkCategory("prefetch", "Prefetch", "Windows rebuilds it; the first few launches may be slightly slower.",
+                     "System", paths=[win / "Prefetch"], needs_admin=True, default_on=False),
+        JunkCategory("dx_cache", "DirectX / GPU shader cache", "Shader cache; games rebuild it.",
+                     "System", paths=_p("LOCALAPPDATA", "D3DSCache") + _p("LOCALAPPDATA", "NVIDIA", "DXCache") +
                      _p("LOCALAPPDATA", "NVIDIA", "GLCache") + _p("LOCALAPPDATA", "AMD", "DxCache")),
-        JunkCategory("inet_cache", "Cache Internet (Windows)", "INetCache folosit de aplicații Windows.",
-                     "Sistem", paths=_p("LOCALAPPDATA", "Microsoft", "Windows", "INetCache")),
-        JunkCategory("recycle_bin", "Coș de gunoi (Recycle Bin)", "Golește coșul de pe toate partițiile.",
-                     "Sistem", special="recycle_bin"),
+        JunkCategory("inet_cache", "Internet cache (Windows)", "INetCache used by Windows apps.",
+                     "System", paths=_p("LOCALAPPDATA", "Microsoft", "Windows", "INetCache")),
+        JunkCategory("recycle_bin", "Recycle Bin", "Empties the Recycle Bin on all drives.",
+                     "System", special="recycle_bin"),
     ]
     for browser, dirs in _browser_cache_dirs().items():
-        cats.append(JunkCategory(f"browser_{browser.lower().replace(' ', '_')}", f"Cache {browser}",
-                                 "Doar cache-ul. Parolele, istoricul și cookie-urile NU sunt atinse.",
-                                 "Browsere", paths=dirs))
+        cats.append(JunkCategory(f"browser_{browser.lower().replace(' ', '_')}", f"{browser} cache",
+                                 "Cache only. Passwords, history and cookies are NOT touched.",
+                                 "Browsers", paths=dirs))
     apps = [
-        ("discord", "Cache Discord", _p("APPDATA", "discord", "Cache") + _p("APPDATA", "discord", "Code Cache")),
-        ("spotify", "Cache Spotify", _p("LOCALAPPDATA", "Spotify", "Data")),
-        ("teams", "Cache Microsoft Teams", _p("APPDATA", "Microsoft", "Teams", "Cache")),
-        ("steam", "Steam – cache web & shadere", _p("LOCALAPPDATA", "Steam", "htmlcache")),
+        ("discord", "Discord cache", _p("APPDATA", "discord", "Cache") + _p("APPDATA", "discord", "Code Cache")),
+        ("spotify", "Spotify cache", _p("LOCALAPPDATA", "Spotify", "Data")),
+        ("teams", "Microsoft Teams cache", _p("APPDATA", "Microsoft", "Teams", "Cache")),
+        ("steam", "Steam web & shader cache", _p("LOCALAPPDATA", "Steam", "htmlcache")),
     ]
     for key, name, dirs in apps:
-        cats.append(JunkCategory(f"app_{key}", name, "Cache de aplicație; se reface automat.", "Aplicații", paths=dirs))
-    cats.append(JunkCategory("dns", "Cache DNS", "Golește cache-ul DNS (ipconfig /flushdns).", "Rețea",
+        cats.append(JunkCategory(f"app_{key}", name, "App cache; rebuilt automatically.", "Apps", paths=dirs))
+    cats.append(JunkCategory("dns", "DNS cache", "Flushes the DNS cache (ipconfig /flushdns).", "Network",
                              special="dns"))
     return cats
 
@@ -174,7 +174,7 @@ def scan(categories: list[JunkCategory], progress: Callable[[str, int, int], Non
         if cat.paths or cat.count:
             found.append(cat)
     if progress:
-        progress("Gata", len(categories), len(categories))
+        progress("Done", len(categories), len(categories))
     return found
 
 
@@ -191,7 +191,7 @@ def clean(categories: list[JunkCategory], progress: Callable[[str, int, int], No
             progress(cat.name, i, len(categories))
         freed = deleted = skipped = 0
         if cat.needs_admin and not admin:
-            result["details"].append((cat.name, 0, "necesită administrator – sărit"))
+            result["details"].append((cat.name, 0, "requires administrator – skipped"))
             continue
         if cat.special == "recycle_bin":
             if IS_WINDOWS:
@@ -215,8 +215,8 @@ def clean(categories: list[JunkCategory], progress: Callable[[str, int, int], No
         result["freed"] += freed
         result["deleted"] += deleted
         result["skipped"] += skipped
-        note = f"{deleted} șterse" + (f", {skipped} în uz (sărite)" if skipped else "")
+        note = f"{deleted} deleted" + (f", {skipped} in use (skipped)" if skipped else "")
         result["details"].append((cat.name, freed, note))
     if progress:
-        progress("Gata", len(categories), len(categories))
+        progress("Done", len(categories), len(categories))
     return result

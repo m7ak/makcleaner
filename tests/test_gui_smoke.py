@@ -64,10 +64,14 @@ def test_junk_scan_and_clean(app, tmp_path):
     page.scan()
     drain(app)
     names = [c.name for c in page.tree.checked()]
-    assert any("temporare" in n for n in names)
+    assert any("Temporary" in n for n in names)
     page.clean()
     drain(app)
     assert not f.exists()
+    rep = app.reports.all()[0]
+    assert rep.action == "Junk cleanup"
+    junk_metric = rep.metrics[0]
+    assert junk_metric.before >= 5000 and junk_metric.after == 0 and junk_metric.improved
     assert app.log.total_freed() >= 5000
 
 
@@ -85,6 +89,12 @@ def test_smart_scan_and_fix(app, tmp_path):
     drain(app, 60)
     assert not bad.exists()
     assert len(app.quarantine.items()) == 1
+    rep = app.reports.all()[0]
+    assert rep.action == "Fix everything"
+    threats = next(m for m in rep.metrics if m.label == "Active threats")
+    assert (threats.before, threats.after) == (1, 0)
+    app.show("history")
+    assert app.pages["history"].tree.payload
     app.show("quarantine")
     assert len(app.pages["quarantine"].tree.payload) == 1
 
@@ -111,7 +121,8 @@ def test_ram_page(app):
     assert page.tree.payload
     page.optimize()
     drain(app)
-    assert "Eliberat" in page.result.cget("text")
+    assert "Freed" in page.result.cget("text")
+    assert app.reports.all()[0].action == "RAM boost"
 
 
 def test_antivirus_page_scan_and_quarantine(app, tmp_path):
@@ -126,6 +137,8 @@ def test_antivirus_page_scan_and_quarantine(app, tmp_path):
     assert {"EICAR-Test-File", "Heur.DoubleExtension"} <= names
     assert [d.name for d in page.tree.checked()] == ["EICAR-Test-File"]  # suspicious not auto-selected
     page.quarantine_sel()
+    rep = app.reports.all()[0]
+    assert rep.action == "Threats quarantined" and (rep.metrics[0].before, rep.metrics[0].after) == (1, 0)
     assert not (tmp_path / "temp" / "x.com").exists()
     assert (tmp_path / "temp" / "factura.pdf.exe").exists()
 

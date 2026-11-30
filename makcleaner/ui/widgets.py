@@ -92,7 +92,7 @@ class CheckTree(tk.Frame):
         for key, title, width in columns:
             self.tree.heading(key, text=title, command=lambda k=key: self._sort(k))
             self.tree.column(key, width=width, minwidth=60, stretch=width >= 250,
-                             anchor="e" if title.lower() in ("mărime", "memorie", "vârstă") else "w")
+                             anchor="e" if title.lower() in ("size", "memory", "age", "before", "after", "change") else "w")
         sb = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview, style="Vertical.TScrollbar")
         self.tree.configure(yscrollcommand=sb.set)
         self.tree.pack(side="left", fill="both", expand=True)
@@ -229,3 +229,51 @@ class ProgressRow(tk.Frame):
         self.bar.stop()
         self.bar.configure(mode="determinate", value=100)
         self.text.configure(text=text)
+
+
+class BeforeAfter(tk.Frame):
+    """Results card: every metric with a before bar, an after bar and the change.
+
+    Makes it obvious what an action actually did to the PC.
+    """
+
+    BAR_W = 230
+
+    def __init__(self, parent, bg=T.CARD):
+        super().__init__(parent, bg=bg, highlightthickness=1, highlightbackground=T.BORDER)
+        self._bg = bg
+        self.inner = tk.Frame(self, bg=bg)
+        self.inner.pack(fill="both", expand=True, padx=18, pady=14)
+
+    def show(self, report) -> None:
+        for w in self.inner.winfo_children():
+            w.destroy()
+        bg = self._bg
+        head = tk.Frame(self.inner, bg=bg)
+        head.pack(fill="x", pady=(0, 10))
+        label(head, "RESULTS · BEFORE vs AFTER", (T.FONT, 9, "bold"), T.MUTED, bg).pack(side="left")
+        label(head, report.date_text, T.F_SMALL, T.MUTED, bg).pack(side="right")
+        label(self.inner, f"✓ {report.action}", T.F_H2, T.SUCCESS, bg).pack(fill="x", pady=(0, 8))
+        grid = tk.Frame(self.inner, bg=bg)
+        grid.pack(fill="x")
+        for col, (title, w) in enumerate((("", 170), ("Before", 0), ("After", 0), ("Change", 140))):
+            if title:
+                label(grid, title.upper(), (T.FONT, 8, "bold"), T.MUTED, bg).grid(row=0, column=col, sticky="w", padx=6)
+        for row, m in enumerate(report.metrics, start=1):
+            label(grid, m.label, T.F_BODY, T.TEXT, bg).grid(row=row, column=0, sticky="w", padx=6, pady=5)
+            top = max(m.before, m.after, 1)
+            self._bar(grid, m.before / top, m.before_text, T.MUTED).grid(row=row, column=1, sticky="w", padx=6)
+            color = T.SUCCESS if m.improved else (T.MUTED if m.change_text == "no change" else T.WARN)
+            self._bar(grid, m.after / top, m.after_text, color).grid(row=row, column=2, sticky="w", padx=6)
+            label(grid, m.change_text, (T.FONT, 10, "bold"), color, bg).grid(row=row, column=3, sticky="w", padx=6)
+        for note in report.notes:
+            label(self.inner, "• " + note, T.F_SMALL, T.MUTED, bg).pack(fill="x", pady=(4, 0))
+
+    def _bar(self, parent, frac: float, text: str, color: str) -> tk.Canvas:
+        w, h = self.BAR_W, 22
+        c = tk.Canvas(parent, width=w, height=h, bg=self._bg, highlightthickness=0)
+        c.create_rectangle(0, 6, w - 90, h - 6, fill=T.SIDEBAR, outline="")
+        if frac > 0:
+            c.create_rectangle(0, 6, max(3, (w - 90) * min(frac, 1)), h - 6, fill=color, outline="")
+        c.create_text(w - 84, h / 2, text=text, anchor="w", fill=T.TEXT, font=(T.FONT, 9, "bold"))
+        return c

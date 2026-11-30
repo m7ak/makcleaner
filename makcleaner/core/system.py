@@ -16,18 +16,18 @@ DEFAULT_SETTINGS = {
 }
 
 
-def create_restore_point(description: str = "MakCleaner - inainte de curatare") -> tuple[bool, str]:
+def create_restore_point(description: str = "MakCleaner - before cleanup") -> tuple[bool, str]:
     if not IS_WINDOWS:
-        return False, "Disponibil doar pe Windows."
+        return False, "Windows only."
     if not is_admin():
-        return False, "Necesită drepturi de administrator."
+        return False, "Requires administrator rights."
     r = run_hidden(["powershell", "-NoProfile", "-NonInteractive", "-Command",
                     f"Checkpoint-Computer -Description '{description}' -RestorePointType MODIFY_SETTINGS"],
                    timeout=300)
     if r.returncode == 0:
-        return True, "Punct de restaurare creat."
+        return True, "Restore point created."
     # Windows allows only one restore point per 24h by default – not an error for us.
-    return False, (r.stderr or r.stdout).strip()[-300:] or "Punctul de restaurare nu a putut fi creat."
+    return False, (r.stderr or r.stdout).strip()[-300:] or "The restore point could not be created."
 
 
 class Settings:

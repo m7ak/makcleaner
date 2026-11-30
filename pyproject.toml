@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "makcleaner"
-version = "1.0.1"
+version = "1.1.0"
 description = "Open-source PC cleaner, RAM optimizer and antivirus front-end for Windows"
 readme = "README.md"
 license = { text = "MIT" }

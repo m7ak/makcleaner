@@ -109,28 +109,28 @@ def check_file(path: str, size: int, signatures: dict[str, str],
                 head = f.read(4096)
                 if EICAR in head:
                     return Detection(path, "EICAR-Test-File", "threat", "MakCleaner",
-                                     "Fișier de test antivirus (inofensiv, dar detectat corect).")
+                                     "Antivirus test file (harmless, correctly detected).")
                 if signatures and (ext in EXECUTABLE_EXT or size <= 4096):
                     h = hashlib.sha256(head)
                     while chunk := f.read(1024 * 1024):
                         h.update(chunk)
                     hit = signatures.get(h.hexdigest())
                     if hit:
-                        return Detection(path, hit, "threat", "MakCleaner", "Hash cunoscut de malware.")
+                        return Detection(path, hit, "threat", "MakCleaner", "Known malware hash.")
         except OSError:
             pass
 
     # 2. Heuristics – suspicious.
     if RTLO in name:
         return Detection(path, "Heur.RTLO-Spoof", "suspicious", "MakCleaner",
-                         "Numele folosește caracterul invers (RTLO) ca să ascundă extensia reală.")
+                         "The name uses a right-to-left (RTLO) character to hide its real extension.")
     parts = lower.split(".")
     if len(parts) >= 3 and f".{parts[-1]}" in EXECUTABLE_EXT and f".{parts[-2]}" in DOC_EXT:
         return Detection(path, "Heur.DoubleExtension", "suspicious", "MakCleaner",
-                         f"Pare document (.{parts[-2]}) dar e executabil (.{parts[-1]}).")
+                         f"Looks like a document (.{parts[-2]}) but is a program (.{parts[-1]}).")
     if lower == "autorun.inf" and len(Path(path).parts) <= 2:
         return Detection(path, "Heur.Autorun", "suspicious", "MakCleaner",
-                         "autorun.inf în rădăcina unui disc – metodă clasică de răspândire prin stick USB.")
+                         "autorun.inf at the root of a drive – a classic way malware spreads through USB sticks.")
     parent = Path(path).parent
     try:
         parent = parent.resolve()
@@ -138,11 +138,11 @@ def check_file(path: str, size: int, signatures: dict[str, str],
         pass
     if ext in SCRIPT_EXT and any(parent == s for s in startup):
         return Detection(path, "Heur.StartupScript", "suspicious", "MakCleaner",
-                         "Script care pornește automat odată cu Windows.")
+                         "Script that starts automatically with Windows.")
     if ext in {".exe", ".scr", ".com", ".pif"} and _is_hidden(path) and any(
             str(parent).lower().startswith(str(t).lower()) for t in temps):
         return Detection(path, "Heur.HiddenTempExe", "suspicious", "MakCleaner",
-                         "Executabil ascuns în folderul Temp.")
+                         "Hidden program in the Temp folder.")
     return None
 
 
@@ -235,14 +235,14 @@ def _ps_json(command: str, timeout: float = 60):
 def defender_status() -> dict:
     """Is Defender active, real-time on, and how old are its signatures?"""
     if not IS_WINDOWS:
-        return {"available": False, "reason": "Disponibil doar pe Windows."}
+        return {"available": False, "reason": "Windows only."}
     if not mpcmdrun():
-        return {"available": False, "reason": "Microsoft Defender nu este instalat."}
+        return {"available": False, "reason": "Microsoft Defender is not installed."}
     data = _ps_json("Get-MpComputerStatus | Select-Object AMServiceEnabled,AntivirusEnabled,"
                     "RealTimeProtectionEnabled,AntivirusSignatureAge,AntivirusSignatureVersion,"
                     "QuickScanAge,FullScanAge,AMRunningMode")
     if not isinstance(data, dict):
-        return {"available": True, "reason": "Nu am putut citi starea Defender."}
+        return {"available": True, "reason": "Could not read Defender status."}
     data["available"] = True
     return data
 
@@ -250,7 +250,7 @@ def defender_status() -> dict:
 def defender_update(timeout: float = 600) -> tuple[bool, str]:
     exe = mpcmdrun()
     if not exe:
-        return False, "Microsoft Defender nu este disponibil."
+        return False, "Microsoft Defender is not available."
     r = run_hidden([exe, "-SignatureUpdate"], timeout=timeout)
     return r.returncode == 0, (r.stdout or r.stderr).strip()[-800:]
 
@@ -262,7 +262,7 @@ def defender_scan(kind: str = "quick", path: str | None = None, timeout: float =
     """
     exe = mpcmdrun()
     if not exe:
-        return -1, "Microsoft Defender nu este disponibil."
+        return -1, "Microsoft Defender is not available."
     args = [exe, "-Scan", "-ScanType", {"quick": "1", "full": "2", "custom": "3"}[kind]]
     if kind == "custom" and path:
         args += ["-File", path]
@@ -299,19 +299,19 @@ def defender_threats() -> list[Detection]:
         m["active"] |= not d.get("ActionSuccess")
     out = []
     for m in merged.values():
-        times = f" · detectat de {m['count']} ori" if m["count"] > 1 else ""
+        times = f" · detected {m['count']} times" if m["count"] > 1 else ""
         if m["active"]:
             out.append(Detection(m["path"], m["name"], "threat", "Defender",
-                                 f"Stare: ACTIV – încă prezent, folosește „Elimină cu Defender”{times}"))
+                                 f"Status: ACTIVE – still present, use “Remove with Defender”{times}"))
         else:
             out.append(Detection(m["path"], m["name"], "resolved", "Defender",
-                                 f"Stare: eliminat de Microsoft Defender – nu mai trebuie făcut nimic{times}"))
+                                 f"Status: removed by Microsoft Defender – nothing left to do{times}"))
     return out
 
 
 def defender_remove_all() -> tuple[bool, str]:
     """Ask Defender to remove every active threat it has detected (needs admin)."""
     if not IS_WINDOWS:
-        return False, "Disponibil doar pe Windows."
+        return False, "Windows only."
     r = run_hidden(["powershell", "-NoProfile", "-NonInteractive", "-Command", "Remove-MpThreat"], timeout=600)
     return r.returncode == 0, (r.stdout or r.stderr).strip()[-800:]

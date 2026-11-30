@@ -1,11 +1,12 @@
 @echo off
-REM Pornește MakCleaner din cod sursă (necesită Python 3.10+ de pe python.org).
+REM Runs MakCleaner from source (needs Python 3.10+ from python.org).
+REM Most people should just download MakCleaner.exe from the GitHub Releases page instead.
 cd /d "%~dp0"
 where pythonw >nul 2>nul
 if %errorlevel%==0 (
     start "" pythonw -m makcleaner
 ) else (
-    echo Python nu este instalat. Descarca-l de pe https://www.python.org/downloads/
-    echo sau foloseste MakCleaner.exe din pagina Releases de pe GitHub.
+    echo Python is not installed. Get it from https://www.python.org/downloads/
+    echo or download MakCleaner.exe from the Releases page on GitHub.
     pause
 )
